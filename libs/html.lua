@@ -13,7 +13,7 @@ local function elem(name)
                         if v == true then
                             keys = keys .. (" %s"):format(k)
                         else
-                            keys = keys .. (" %s=%q"):format(k, v)
+                            keys = keys .. (" %s=%q"):format(k, tostring(v))
                         end
                     end
                 end

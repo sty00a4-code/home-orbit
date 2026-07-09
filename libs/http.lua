@@ -1,3 +1,7 @@
+local MAX_REQUEST = 8 * 1024 * 1024
+local MAX_HEADERS = 64 * 1024
+local MAX_HEADER_COUNT = 100
+local MAX_BODY = 4 * 1024 * 1024
 STATUS = {
     continue = 100,
     switching_protocols = 101,
@@ -65,13 +69,18 @@ STATUS = {
     not_extended = 510,
     network_authentication_required = 511,
 }
-
+local function validate_header(s)
+    return not tostring(s):find("[\r\n]")
+end
 ---@alias Request { method: string, path: string, version: string, headers: table, body: string, params: table<string, string|boolean> }
 ---@param s string
 ---@return Request?
 ---@return string?
 function request(s)
     if type(s) ~= "string" then return nil, "Input must be string" end
+    if #s > MAX_REQUEST then
+        return nil, "Request too large"
+    end
 
     -- Normalize line endings
     s = s:gsub("\r\n", "\n")
@@ -112,15 +121,22 @@ function request(s)
         local headers_block = rest:sub(1, sep - 1)
         body = rest:sub(sep + 2)
 
+        local header_count = 0
         for line in headers_block:gmatch("([^\n]*)\n?") do
+            if header_count > MAX_HEADER_COUNT then
+                return nil, "Too many headers"
+            end
             if line ~= "" then
                 local k, v = line:match("^([^:]+):%s*(.*)$")
-                if not k then return nil, "Malformed header line: " .. tostring(line) end
-                k = k:lower()
-                if headers[k] then
-                    headers[k] = headers[k] .. ", " .. v
-                else
-                    headers[k] = v
+                if validate_header(k) and not k:find("%s") then
+                    if not k then return nil, "Malformed header line: " .. tostring(line) end
+                    k = k:lower()
+                    if headers[k] then
+                        headers[k] = headers[k] .. ", " .. v
+                    else
+                        headers[k] = v
+                    end
+                    header_count = header_count + 1
                 end
             end
         end
@@ -130,7 +146,13 @@ function request(s)
     if cl ~= nil then
         local n = tonumber(cl)
         if not n or n < 0 then return nil, "Invalid Content-Length" end
+        if #body < n then
+            return nil, "body truncated"
+        end
         body = body:sub(1, n)
+    end
+    if #body > MAX_BODY then
+        return nil, "Body too large"
     end
 
     -- Reject chunked for simplicity
@@ -188,16 +210,26 @@ function response(t)
 end
 
 function recv_crlf(c)
-    local data = ""
+    local lines = {}
+    local size = 0
+
     while true do
-        local chunk, err, partial = c:receive(1)
-        if not chunk then
-            data = data .. (partial or "")
-            return nil, err, data
+        local line, err, partial = c:receive("*l")
+        if not line then
+            return nil, err, table.concat(lines, "\r\n")
         end
-        data = data .. chunk
-        if data:find("\r\n\r\n", 1, true) then
-            return data
+
+        size = size + #line + 2
+        if size > MAX_HEADERS then
+            return nil, "header too large"
         end
+
+        if line == "" then
+            break
+        end
+
+        lines[#lines + 1] = line
     end
+
+    return table.concat(lines, "\r\n") .. "\r\n\r\n"
 end
