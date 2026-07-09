@@ -25,3 +25,37 @@ function string.sepOne(s, sep)
     end
     return s:sub(1, i1), s:sub(i2)
 end
+
+---@param cmd string
+---@return string?
+---@return string?
+function sh(cmd)
+    local p, err = io.popen(cmd, "r")
+    if not p then
+        return nil, err
+    end
+    local out = p:read("*a")
+    p:close()
+    return out
+end
+
+function listdir(path)
+    local cmd = 'ls -a1 -- "' .. path .. '"'
+    local p = io.popen(cmd, 'r')
+    if not p then return nil, 'popen failed' end
+
+    local t = {}
+    for line in p:lines() do
+        if line ~= '.' and line ~= '..' then
+            t[#t + 1] = line
+        end
+    end
+    p:close()
+    return t
+end
+
+function path_type(p)
+    local t, err = sh('stat -c "%F" -- "' .. p .. '" 2>/dev/null')
+    if not t then return nil, err end
+    return t
+end

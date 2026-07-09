@@ -2,6 +2,57 @@ local socket = require "socket"
 require "libs"
 require "std"
 
+local function mount_partition(dev, mount_point)
+    sh(('sudo mkdir -p "%s"'):format(mount_point))
+    sh(('sudo mount "%s" "%s"'):format(dev, mount_point))
+end
+
+local function basename_dev(dev)
+    return dev:match("([^/]+)$") or dev
+end
+
+local function get_mountpoint_for_dev(dev)
+    -- first non-empty mountpoint (if mounted)
+    local out = sh(('lsblk -rno MOUNTPOINT "%s" 2>/dev/null'):format(dev)) or ""
+    for line in out:gmatch("[^\r\n]+") do
+        if line ~= "" then return line end
+    end
+    return nil
+end
+
+local dev = arg and arg[1]
+if not dev or dev == "" then
+    print("Usage: server.lua /dev/sdXn")
+    os.exit(1)
+end
+
+if dev:sub(1, 5) ~= "/dev/" then
+    dev = "/dev/" .. dev
+end
+
+MOUNT_POINT = ("/mnt/usb/" .. basename_dev(dev))
+
+-- mount if needed
+do
+    local mp = get_mountpoint_for_dev(dev)
+    if mp and mp ~= "" then
+        MOUNT_POINT = mp
+    else
+        -- try mounting to our chosen mount_point
+        mount_partition(dev, MOUNT_POINT)
+    end
+end
+
+-- Ensure uploads exists on the mounted storage, and make ./uploads point to it
+local uploads_dir = MOUNT_POINT .. "/uploads"
+sh(('sudo mkdir -p "%s"'):format(uploads_dir))
+
+-- Replace local ./uploads with symlink to mounted uploads_dir
+if path_type("uploads") ~= "directory" and path_type("uploads") ~= "symlink" then
+    sh('rm -rf "uploads" 2>/dev/null || true')
+    sh(('ln -s "%s" "uploads"'):format(uploads_dir))
+end
+
 local server = assert(socket.bind("*", 8000))
 local IP, PORT = server:getsockname()
 print(("[SERVE] http://%s:%s"):format(IP, PORT))
@@ -16,7 +67,6 @@ while true do
             goto continue
         end
 
-        -- parse Content-Length from the header_blob (so we know how many bytes to read next)
         local cl = header_blob:match("[Cc]ontent%-[Ll]ength:%s*(%d+)")
         local content_len = cl and tonumber(cl) or 0
 

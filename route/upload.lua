@@ -48,10 +48,13 @@ local function parse_multipart(req)
     return nil, "No file part found"
 end
 
+---@param req Request
 return function(req)
     if req.method ~= "POST" then
         return response { status = STATUS.method_not_allowed, body = "POST only" }
     end
+
+    local params_dir = req.params.dir or ""
 
     local filename, data_or_err = parse_multipart(req)
     if not filename then
@@ -63,9 +66,9 @@ return function(req)
 
     -- IMPORTANT: because multipart parsing above is simple, the extracted data can include trailing newlines.
     -- If you want exact bytes, we should refine the multipart parser to stop right before the next boundary.
-    local f = assert(io.open("uploads/" .. filename, "wb"))
+    local f = assert(io.open(MOUNT_POINT .. "/uploads/" .. params_dir .. "/" .. filename, "wb"))
     f:write(data_or_err)
     f:close()
 
-    return response { status = STATUS.created, body = "Uploaded: " .. filename }
+    return response { status = STATUS.created, body = "Uploaded: " .. params_dir .. "/" .. filename }
 end
