@@ -10,6 +10,5 @@ function route(req)
     if not ok then
         return ok, f
     end
-    print(f, req)
     return pcall(f, req)
 end

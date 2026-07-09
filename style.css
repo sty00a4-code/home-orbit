@@ -1,0 +1,62 @@
+:root {
+    --bg: black;
+    --bg2: gray;
+    --fg: white;
+}
+
+* {
+    color: var(--fg);
+    background-color: var(--bg);
+    outline-color: var(--fg);
+    font-family: 'Courier New', Courier, monospace;
+}
+
+a {
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 2em;
+}
+
+/* CARD */
+.card {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    margin: 1em;
+    border-width: 0.15em;
+    border-style: dashed;
+    border-color: var(--fg);
+    border-radius: 2em;
+}
+
+.card * {
+    margin: 1em;
+}
+
+/* FILE */
+.select {
+    font-weight: bold;
+    padding: 1em;
+    border: 0.2em solid var(--fg);
+    border-radius: 2em;
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+}
+
+.select:hover {
+    background: var(--bg2);
+}
+
+.dir {
+    list-style-type: none;
+}

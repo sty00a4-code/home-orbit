@@ -10,7 +10,11 @@ local function elem(name)
                 local keys = ""
                 for k, v in pairs(self) do
                     if type(k) == "string" then
-                        keys = keys .. (" %s=%q"):format(k, v)
+                        if v == true then
+                            keys = keys .. (" %s"):format(k)
+                        else
+                            keys = keys .. (" %s=%q"):format(k, v)
+                        end
                     end
                 end
                 local body = ""
@@ -34,10 +38,14 @@ local function void_elem(name)
                 local keys = ""
                 for k, v in pairs(self) do
                     if type(k) == "string" then
-                        keys = keys .. (" %s=%q"):format(k, v)
+                        if v == true then
+                            keys = keys .. (" %s"):format(k)
+                        else
+                            keys = keys .. (" %s=%q"):format(k, v)
+                        end
                     end
                 end
-                return ("<%s%s/>"):format(name, keys)
+                return ("<%s%s>"):format(name, keys)
             end,
         })
     end
@@ -131,7 +139,7 @@ picture = elem("picture")
 source = void_elem("source")
 
 svg = elem("svg")
-math = elem("math")
+_math = elem("math")
 
 canvas = elem("canvas")
 noscript = elem("noscript")

@@ -66,7 +66,7 @@ STATUS = {
     network_authentication_required = 511,
 }
 
----@alias Request { method: string, path: string, version: string, headers: table, body: string }
+---@alias Request { method: string, path: string, version: string, headers: table, body: string, params: table<string, string|boolean> }
 ---@param s string
 ---@return Request?
 ---@return string?
@@ -89,8 +89,20 @@ function request(s)
 
     if head_line == "" then return nil, "Empty request" end
 
-    local method, path, version = head_line:match("^(%S+)%s+(%S+)%s+(HTTP/%d+%.%d+)$")
+    ---@type string, string, string
+    local method, url, version = head_line:match("^(%S+)%s+(%S+)%s+(HTTP/%d+%.%d+)$")
     if not method then return nil, "Malformed request line" end
+
+    local path, args = url:sepOne("?")
+    local params = {}
+    for pair in args:gmatch("([^&]+)") do
+        local k, v = pair:match("^([^=]*)=(.*)$")
+        if k then
+            params[k] = v
+        else
+            params[pair] = true
+        end
+    end
 
     local headers = {}
     local body = ""
@@ -133,6 +145,7 @@ function request(s)
         version = version,
         headers = headers,
         body = body,
+        params = params
     }
 end
 
@@ -172,4 +185,19 @@ function response(t)
     head = head .. table.concat(hdr, "\r\n") .. "\r\n\r\n"
 
     return head .. (type(body) == "string" and body or tostring(body))
+end
+
+function recv_crlf(c)
+    local data = ""
+    while true do
+        local chunk, err, partial = c:receive(1)
+        if not chunk then
+            data = data .. (partial or "")
+            return nil, err, data
+        end
+        data = data .. chunk
+        if data:find("\r\n\r\n", 1, true) then
+            return data
+        end
+    end
 end
